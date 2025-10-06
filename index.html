@@ -1,0 +1,156 @@
+import { useState, useEffect, useRef } from 'react';
+
+export default function TangkapBolaGame() {
+  const [score, setScore] = useState(0);
+  const [gameOver, setGameOver] = useState(false);
+  const [basketPos, setBasketPos] = useState(50);
+  const [balls, setBalls] = useState([]);
+  const [gameStarted, setGameStarted] = useState(false);
+  const gameLoopRef = useRef(null);
+  const ballIdRef = useRef(0);
+
+  const startGame = () => {
+    setScore(0);
+    setGameOver(false);
+    setBasketPos(50);
+    setBalls([]);
+    setGameStarted(true);
+  };
+
+  useEffect(() => {
+    if (!gameStarted || gameOver) return;
+
+    const handleKeyPress = (e) => {
+      if (e.key === 'ArrowLeft') {
+        setBasketPos(prev => Math.max(0, prev - 5));
+      } else if (e.key === 'ArrowRight') {
+        setBasketPos(prev => Math.min(90, prev + 5));
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [gameStarted, gameOver]);
+
+  useEffect(() => {
+    if (!gameStarted || gameOver) return;
+
+    const spawnBall = () => {
+      const newBall = {
+        id: ballIdRef.current++,
+        x: Math.random() * 90,
+        y: 0,
+        speed: 2 + Math.random() * 2
+      };
+      setBalls(prev => [...prev, newBall]);
+    };
+
+    const spawnInterval = setInterval(spawnBall, 1500);
+
+    return () => clearInterval(spawnInterval);
+  }, [gameStarted, gameOver]);
+
+  useEffect(() => {
+    if (!gameStarted || gameOver) return;
+
+    gameLoopRef.current = setInterval(() => {
+      setBalls(prevBalls => {
+        const updatedBalls = prevBalls.map(ball => ({
+          ...ball,
+          y: ball.y + ball.speed
+        }));
+
+        const remainingBalls = updatedBalls.filter(ball => {
+          if (ball.y > 85 && ball.y < 95) {
+            if (Math.abs(ball.x - basketPos) < 8) {
+              setScore(prev => prev + 1);
+              return false;
+            }
+          }
+          
+          if (ball.y > 100) {
+            setGameOver(true);
+            return false;
+          }
+          
+          return true;
+        });
+
+        return remainingBalls;
+      });
+    }, 50);
+
+    return () => {
+      if (gameLoopRef.current) clearInterval(gameLoopRef.current);
+    };
+  }, [gameStarted, gameOver, basketPos]);
+
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-blue-400 to-blue-200 p-4">
+      <div className="bg-white rounded-lg shadow-2xl p-8 max-w-2xl w-full">
+        <h1 className="text-4xl font-bold text-center mb-2 text-blue-600">🎮 Tangkap Bola</h1>
+        <p className="text-center text-gray-600 mb-6">Guna ← → untuk gerakkan bakul</p>
+        
+        <div className="bg-blue-50 rounded-lg p-4 mb-4 text-center">
+          <div className="text-3xl font-bold text-blue-600">Skor: {score}</div>
+        </div>
+
+        {!gameStarted ? (
+          <div className="text-center py-20">
+            <p className="text-xl mb-6 text-gray-700">Tangkap semua bola yang jatuh!</p>
+            <button
+              onClick={startGame}
+              className="bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-8 rounded-lg text-xl transition-colors"
+            >
+              Mula Main
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="relative bg-gradient-to-b from-sky-300 to-sky-100 rounded-lg overflow-hidden" style={{ height: '400px' }}>
+              {balls.map(ball => (
+                <div
+                  key={ball.id}
+                  className="absolute w-8 h-8 bg-red-500 rounded-full shadow-lg"
+                  style={{
+                    left: `${ball.x}%`,
+                    top: `${ball.y}%`,
+                    transition: 'none'
+                  }}
+                >
+                  ⚽
+                </div>
+              ))}
+              
+              <div
+                className="absolute bottom-0 w-20 h-12 bg-yellow-600 rounded-t-lg transition-all duration-100 flex items-center justify-center text-2xl"
+                style={{ left: `${basketPos}%` }}
+              >
+                🧺
+              </div>
+            </div>
+
+            {gameOver && (
+              <div className="mt-6 text-center">
+                <div className="bg-red-100 border-2 border-red-500 rounded-lg p-6 mb-4">
+                  <p className="text-2xl font-bold text-red-600 mb-2">Game Over!</p>
+                  <p className="text-xl text-gray-700">Skor Akhir: {score}</p>
+                </div>
+                <button
+                  onClick={startGame}
+                  className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-lg text-lg transition-colors"
+                >
+                  Main Lagi
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
+        <div className="mt-6 text-center text-sm text-gray-600">
+          <p>💡 Tip: Jangan biar bola jatuh ke tanah!</p>
+        </div>
+      </div>
+    </div>
+  );
+}
